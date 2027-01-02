@@ -36,6 +36,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
+          python-version: "pypy3.11"          # tarama bununla birkac kat hizli
+      - uses: actions/setup-python@v5
+        with:
           python-version: "3.13"
       - run: pip install -q cryptography
       - name: Anahtar uret
@@ -45,8 +48,9 @@ jobs:
         if: inputs.is != 'anahtar'
         run: |
           python jw/kilit.py ac
-          python jw/jw_tara.py ${{ inputs.is == 'deneme' && '--deneme' || inputs.is != 'tara' && '--bekle' || '' }}
+          pypy3 jw/jw_tara.py ${{ inputs.is == 'deneme' && '--deneme' || inputs.is != 'tara' && '--bekle' || '' }}
       - name: Durumu kaydet
+        if: always()
         run: |
           git config user.name "jw-sinyal"; git config user.email "jw-sinyal@users.noreply.github.com"
           git add jw/anahtar_acik.pem jw/anahtar_gizli.pem jw/jw_durum.json 2>/dev/null || git add jw/jw_durum.json 2>/dev/null || git add jw/anahtar_acik.pem jw/anahtar_gizli.pem 2>/dev/null || true
