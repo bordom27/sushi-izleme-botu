@@ -1,27 +1,29 @@
 name: JW Klon sinyal
+run-name: JW Klon sinyal ${{ inputs.is || 'bekci' }}
 
 # Grafikteki JW Klon gostergesinin sinyallerini Telegram'a yollar (4S ve 1G, Binance vadelide islem goren coinler).
-# Her 4 saatlik kapanistan once baslar, kapanisi bekler, coinleri 6 parcada ayni anda tarar. Kapanistan sonraki
-# calismalar yedektir: o mum zaten tarandiysa hicbir sey yapmaz.
+# "surekli": 4 saatlik kapanisi bekler, coinleri 6 parcada ayni anda tarar, bitince bir sonraki kendini baslatir.
+# GitHub'in zamanlayicisi saatinde calismadigi icin yalniz bekcidir: zincir kopmussa yeniden baslatir.
+# Tamamen durdurmak icin: Actions > JW Klon sinyal > ... > Disable workflow, sonra calisani Cancel.
 
 on:
   schedule:
-    - cron: "37 3,7,11,15,19,23 * * *"
     - cron: "12 0,4,8,12,16,20 * * *"
     - cron: "52 1,5,9,13,17,21 * * *"
   workflow_dispatch:
     inputs:
       is:
-        description: "deneme: son 7 gunun sinyallerini yollar / tara: simdi tara / anahtar: ilk kurulum"
+        description: "deneme: son 7 gunun sinyallerini yollar / tara: simdi tara / surekli: zinciri baslat / anahtar: ilk kurulum"
         type: choice
-        options: [deneme, tara, anahtar]
+        options: [deneme, tara, surekli, anahtar]
         default: deneme
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
-  group: jw-sinyal
+  group: jw-${{ inputs.is || 'bekci' }}
   cancel-in-progress: false
 
 env:
@@ -29,15 +31,54 @@ env:
   TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
 jobs:
-  tara:
+  bekci:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 5
+    steps:
+      - name: Zincir kopmussa baslat
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          n=$(gh run list --workflow jw-sinyal.yml --limit 40 --json status,displayTitle --jq '[.[] | select(.status != "completed" and (.displayTitle | endswith("surekli")))] | length')
+          echo "suren zincir: $n"
+          [ "$n" -gt 0 ] || gh workflow run jw-sinyal.yml --ref main -f is=surekli
+
+  bekle:
+    if: inputs.is == 'surekli'
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Kapanisi bekle
+        run: |
+          python3 - <<'PY'
+          import json, time
+          S = 14400; t = time.time(); son = int(t//S*S-S)*1000; D = []
+          for p in range(6):
+              try: D.append(json.load(open("jw/jw_durum_%d.json" % p)).get("240", 0))
+              except FileNotFoundError: D.append(0)
+          kal = S-t % S
+          if min(D) < son: print("taranmamis kapanis var, hemen taranacak")
+          elif kal > 300: print("kapanisa %.0f dk, bekleniyor" % (kal/60), flush=True); time.sleep(kal-240)
+          PY
+
+  tara:
+    needs: bekle
+    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.bekle.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         parca: ${{ fromJSON(inputs.is == 'anahtar' && '[0]' || '[0,1,2,3,4,5]') }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -51,7 +92,7 @@ jobs:
           JW_PARCA: ${{ matrix.parca }}/6
         run: |
           python jw/kilit.py ac
-          python jw/jw_tara.py ${{ inputs.is == 'deneme' && '--deneme' || inputs.is != 'tara' && '--bekle' || '' }}
+          python jw/jw_tara.py ${{ inputs.is == 'deneme' && '--deneme' || inputs.is == 'surekli' && '--bekle' || '' }}
       - name: Durumu kaydet
         if: always()
         run: |
@@ -60,4 +101,19 @@ jobs:
           git diff --cached --quiet && exit 0
           git commit -q -m "jw durum"
           for i in 1 2 3 4 5 6 7 8; do git pull -q --rebase && git push -q && exit 0; sleep $((RANDOM % 8 + 2)); done
+          exit 1
+
+  sonraki:
+    needs: [bekle, tara]
+    if: ${{ !cancelled() && inputs.is == 'surekli' && needs.bekle.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Bir sonraki calismayi baslat
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          [ "${{ needs.tara.result }}" = "success" ] || sleep 1200
+          for i in 1 2 3 4 5 6; do gh workflow run jw-sinyal.yml --ref main -f is=surekli && exit 0; sleep 30; done
           exit 1
