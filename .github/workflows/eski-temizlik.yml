@@ -1,0 +1,15 @@
+name: Eski bildirim dosyalarini sil (bir kerelik)
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sil:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git config user.name "jw-sinyal"; git config user.email "jw-sinyal@users.noreply.github.com"
+          git rm -q --ignore-unmatch ucgen_tarayici.py ucgen_istatistik.py sinyal_karne.py veri_indir.py buyuk_av.py v6_backtest.py v6_backtest_sonuclari.csv izleme_state.json ucgen_state.json sushi_izleme_state.json ucgen_izleme_listesi.txt formasyon_istatistik.json sembol_istatistik.json
+          git commit -q -m "Eski bildirim sistemlerinin dosyalari kaldirildi"
+          git pull -q --rebase && git push -q
+          git show --stat HEAD | tail -20; ls
