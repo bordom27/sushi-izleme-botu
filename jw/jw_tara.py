@@ -1,6 +1,6 @@
 # JW Klon -> Telegram. Kapanan 4 saatlik (ve gunluk) mumlarda grafikte cikan sinyalleri gonderir.
 #   python jw_tara.py [--bekle] [--deneme] [--kuru] [--coin BTCUSDT,ETHUSDT]
-# --bekle: siradaki 4S kapanisi 100 dakikadan yakinsa bekler. --deneme: son 24 saatin sinyallerini "deneme" basligiyla yollar, durumu degistirmez.
+# --bekle: siradaki 4S kapanisi 100 dakikadan yakinsa bekler. --deneme: son 7 gunun sinyallerini "deneme" basligiyla yollar, durumu degistirmez.
 # --kuru: gondermez, ekrana yazar. Ortam: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 import sys, os, json, time, html, urllib.request, urllib.parse
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -98,7 +98,7 @@ def main():
     for tf, sr in (("240", S4), ("1D", GUN)):
         son = simdi//sr*sr-sr; once = D.get(tf)
         ilk = max(once+sr, son-2*sr) if once is not None else son
-        if deneme: ilk = son-(5*sr if tf == "240" else 0)
+        if deneme: ilk = son-7*GUN+sr
         if ilk <= son: IS[tf] = (ilk, son)
     if not IS: print("yeni kapanan mum yok"); return
     print(len(liste), "coin", IS, flush=True); J.piyasa_cek(simdi); T = []
@@ -113,7 +113,7 @@ def main():
         if Q: yolla(Q, "📊 <b>JW Klon — yeni sinyal</b>", kuru)
         if kuru: continue
         D[tf] = son; D["giden"] = (gg+[k(q) for q in Q])[-400:]; json.dump(D, open(DUR, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
-    if deneme: yolla(T, "🧪 <b>JW Klon deneme mesajı</b> — bağlantı çalışıyor.\nSon 24 saatte grafiklerde çıkan sinyaller:"+("" if T else "\n\nYok."), kuru)
+    if deneme: yolla(T, "🧪 <b>JW Klon deneme mesajı</b> — bağlantı çalışıyor.\nSon 7 günde grafiklerde çıkan sinyaller:"+("" if T else "\n\nYok."), kuru)
 
 if __name__ == "__main__":
     import faulthandler; faulthandler.dump_traceback_later(int(os.environ.get("JW_SINIR", 0)) or 7200, exit=True); main()
