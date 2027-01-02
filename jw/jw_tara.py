@@ -7,7 +7,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 import jw_ort as J
 import jw_motor as M
 import urllib.error
-B = os.path.dirname(os.path.abspath(__file__)); DUR = os.path.join(B, "jw_durum.json"); S4 = 14400000; GUN = 86400000
+B = os.path.dirname(os.path.abspath(__file__)); PARCA = [int(x) for x in os.environ.get("JW_PARCA", "0/1").split("/")]; DUR = os.path.join(B, "jw_durum_%d.json" % PARCA[0]); S4 = 14400000; GUN = 86400000
 AD = {"JW Sarı": ("🟢", "Sarı çizgi"), "JW P sat": ("🔴", "P sat"), "JW DİP+": ("🟢", "DİP+"), "JW Sarı dip üçgeni": ("🟢", "Sarı üçgen ▲ (dip)"), "JW Up": ("🟢", "Up"), "JW Down": ("🔴", "Down"), "JW P (uyumsuz sat)": ("🔴", "Kırmızı P"),
       "JW Kanal 2 boğa": ("🟢", "Boğa"), "JW Mega Boğa+": ("🟢", "Mega Boğa+"), "JW GÜVENLİ AL": ("🟢", "AL"), "JW GÜVENLİ SAT": ("🔴", "SAT"), "JW NORMAL AL": ("🟢", "al"), "JW NORMAL SAT": ("🔴", "sat"), "JW Sarı üçgen": ("🔴", "Sarı üçgen ▼"),
       "JW Mor": ("🔴", "Mor çizgi"), "JW Sell": ("🔴", "Sell"), "JW SC (satış klimaksı)": ("🟢", "SC"), "JW Buy": ("🟢", "Buy"), "JW P al": ("🟢", "P al"), "JW Yeşil ışık": ("🟢", "Yeşil ışık"), "JW Kırmızı ışık": ("🔴", "Kırmızı ışık")}
@@ -92,7 +92,7 @@ def main():
     if "--bekle" in A:
         kal = (S4-simdi % S4)/1000
         if kal <= 6000 and D.get("240", 0) >= simdi//S4*S4-S4: print("kapanisa %.0f dk, bekleniyor" % (kal/60), flush=True); time.sleep(kal+15); simdi = int(time.time()*1000)
-    liste = coinler()
+    liste = coinler()[PARCA[0]::PARCA[1]]                         # is akisi coinleri parcalara bolup ayni anda tarar
     if "--coin" in A: s = set(A[A.index("--coin")+1].split(",")); liste = [x for x in liste if x[0] in s]
     IS = {}                                                       # tf -> (taranacak ilk mum, son kapanan mum)
     for tf, sr in (("240", S4), ("1D", GUN)):
@@ -113,7 +113,7 @@ def main():
         if Q: yolla(Q, "📊 <b>JW Klon — yeni sinyal</b>", kuru)
         if kuru: continue
         D[tf] = son; D["giden"] = (gg+[k(q) for q in Q])[-400:]; json.dump(D, open(DUR, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
-    if deneme: yolla(T, "🧪 <b>JW Klon deneme mesajı</b> — bağlantı çalışıyor.\nSon 7 günde grafiklerde çıkan sinyaller:"+("" if T else "\n\nYok."), kuru)
+    if deneme and (T or PARCA[0] == 0): yolla(T, "🧪 <b>JW Klon deneme mesajı</b> — bağlantı çalışıyor.\nSon 7 günde grafiklerde çıkan sinyaller (bölüm %d/%d):" % (PARCA[0]+1, PARCA[1])+("" if T else "\n\nYok."), kuru)
 
 if __name__ == "__main__":
     import faulthandler; faulthandler.dump_traceback_later(int(os.environ.get("JW_SINIR", 0)) or 7200, exit=True); main()
