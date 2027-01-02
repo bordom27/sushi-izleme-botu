@@ -101,22 +101,19 @@ def main():
         if deneme: ilk = son-(5*sr if tf == "240" else 0)
         if ilk <= son: IS[tf] = (ilk, son)
     if not IS: print("yeni kapanan mum yok"); return
-    print(len(liste), "coin", IS, flush=True); J.piyasa_cek(simdi); Q = []; t0 = time.time()
-    for tf, (ilk, son) in IS.items():
-        o, H = tara(tf, ilk, simdi, liste)
+    print(len(liste), "coin", IS, flush=True); J.piyasa_cek(simdi); T = []
+    for tf, (ilk, son) in IS.items():                             # her zaman dilimi biter bitmez gonderilir
+        t0 = time.time(); Q, H = tara(tf, ilk, simdi, liste)
         if H:
-            time.sleep(5); o2, H2 = tara(tf, ilk, simdi, [x for x in liste if x[0] in {a for a, _ in H}]); o += o2
+            time.sleep(5); o2, H2 = tara(tf, ilk, simdi, [x for x in liste if x[0] in {a for a, _ in H}]); Q += o2
             if len(H2) > len(liste)*.1: raise SystemExit("cok fazla coin okunamadi: %d" % len(H2))
-        Q += o
-    print("sinyal", len(Q), "sure %.0f sn" % (time.time()-t0), flush=True); gg = D.get("giden", [])
-    if deneme:
-        yolla(Q, "🧪 <b>JW Klon deneme mesajı</b> — bağlantı çalışıyor.\nSon 24 saatte grafiklerde çıkan sinyaller:"+("" if Q else "\n\nYok."), kuru); return
-    Q = [q for q in Q if "%s|%s|%d|%s" % (q[0], q[2], q[3], q[4]) not in gg]
-    if Q: yolla(Q, "📊 <b>JW Klon — yeni sinyal</b>", kuru)
-    if kuru: return
-    for tf, (_, son) in IS.items(): D[tf] = son
-    D["giden"] = (gg+["%s|%s|%d|%s" % (q[0], q[2], q[3], q[4]) for q in Q])[-400:]; json.dump(D, open(DUR, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
-
+        print(tf, "sinyal", len(Q), "sure %.0f sn" % (time.time()-t0), flush=True)
+        if deneme: T += Q; continue
+        gg = D.get("giden", []); k = lambda q: "%s|%s|%d|%s" % (q[0], q[2], q[3], q[4]); Q = [q for q in Q if k(q) not in gg]
+        if Q: yolla(Q, "📊 <b>JW Klon — yeni sinyal</b>", kuru)
+        if kuru: continue
+        D[tf] = son; D["giden"] = (gg+[k(q) for q in Q])[-400:]; json.dump(D, open(DUR, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    if deneme: yolla(T, "🧪 <b>JW Klon deneme mesajı</b> — bağlantı çalışıyor.\nSon 24 saatte grafiklerde çıkan sinyaller:"+("" if T else "\n\nYok."), kuru)
 
 if __name__ == "__main__":
     import faulthandler; faulthandler.dump_traceback_later(int(os.environ.get("JW_SINIR", 0)) or 7200, exit=True); main()
