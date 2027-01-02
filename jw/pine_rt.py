@@ -31,6 +31,9 @@ def int_(x): return nan if x != x else int(x)
 def float_(x): return x
 def scon(a, b): return b in a
 def ssta(a, b): return a.startswith(b)
+def ssto(a, b): return a.endswith(b)
+def salt(a, b, e=None): return a[int(b):] if e is None else a[int(b):int(e)]
+def sdeg(a, b, c, n=0): return a if b not in a else c.join(a.split(b, n+1)) if n == 0 else a
 def supp(a): return a.upper()
 def saat_(t, tz="UTC"): return int(t//3600000 % 24)
 def dak_(t, tz="UTC"): return int(t//60000 % 60)
