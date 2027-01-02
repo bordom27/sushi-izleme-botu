@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       is:
-        description: "deneme: son 7 gunun sinyallerini yollar / tara: simdi tara / surekli: zinciri baslat / anahtar: ilk kurulum"
+        description: "deneme: son 7 gunun sinyallerini yollar / tara: simdi tara / bekci: zincir durmussa baslat / anahtar: ilk kurulum"
         type: choice
-        options: [deneme, tara, surekli, anahtar]
+        options: [deneme, tara, bekci, surekli, anahtar]
         default: deneme
 
 permissions:
@@ -32,7 +32,7 @@ env:
 
 jobs:
   bekci:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || inputs.is == 'bekci'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -68,7 +68,7 @@ jobs:
 
   tara:
     needs: bekle
-    if: ${{ !cancelled() && github.event_name != 'schedule' && needs.bekle.result != 'failure' }}
+    if: ${{ !cancelled() && github.event_name != 'schedule' && inputs.is != 'bekci' && needs.bekle.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
